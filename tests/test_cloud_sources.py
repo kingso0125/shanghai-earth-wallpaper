@@ -13,6 +13,11 @@ from earthwall.sources import (
 
 
 class CloudSourceTests(unittest.TestCase):
+    def setUp(self):
+        surface = patch("earthwall.preview_sources.acquire_surface", return_value=())
+        surface.start()
+        self.addCleanup(surface.stop)
+
     def test_lagging_wms_fallback_cannot_replace_a_newer_valid_cached_frame(self):
         now = datetime.now(UTC)
         announced, cached_time, fallback = now-timedelta(minutes=10), now-timedelta(minutes=30), now-timedelta(minutes=90)

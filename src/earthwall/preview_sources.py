@@ -19,6 +19,7 @@ from .config import (
 from .sources import Observation, _request, _valid_cloud_image
 from .elevation import ELEVATION
 from .himawari import acquire_temperature
+from .seasonal import acquire_surface
 
 
 PREVIEW_SIZE = (8192, 4096)
@@ -97,6 +98,8 @@ def upgrade_v2_observation(cache: Path, observation: Observation, *, require_cal
             logging.getLogger(__name__).warning("Himawari temperature unavailable at %s: %s", observation.timestamp, error)
             if require_calibrated and primary_himawari:
                 raise OSError("calibrated cloud data unavailable; keep the last verified wallpaper") from error
+    surface = acquire_surface(v2_cache / "surface", observation.timestamp)
+    observation = replace(observation, surface_layers=surface)
     if observation.geocolor is not None or observation.source.startswith("EUMETSAT"):
         return replace(observation, base=base, lights=lights, terrain=terrain,
                        brightness_temperature=temperature)

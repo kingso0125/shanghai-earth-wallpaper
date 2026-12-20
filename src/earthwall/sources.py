@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import certifi
@@ -27,6 +27,14 @@ from .config import (
     TERRAIN_LAYER,
     VISIBLE_LAYER,
 )
+
+
+@dataclass(frozen=True)
+class SurfaceLayer:
+    name: str
+    source: str
+    day: date
+    path: Path
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,7 @@ class Observation:
     infrared_layer: str = IR_LAYER
     elevation: Path | None = None
     brightness_temperature: Path | None = None
+    surface_layers: tuple[SurfaceLayer, ...] = ()
 
 
 def _request(url: str, timeout: int = 90) -> bytes:

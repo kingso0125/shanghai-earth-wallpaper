@@ -19,6 +19,7 @@ from .render import (
     _thermal_cloud_texture,
 )
 from .sources import Observation, sha256
+from .seasonal import apply_surface
 from .style import smoothstep, space_background
 from .thermal import sample_coldness
 from .himawari import sample_temperature
@@ -853,6 +854,8 @@ def _render_region(
         normal = _relief_normals(vectors, relief, land, preset)
     sun = sun_vector(lighting_time).astype(np.float32)
     cloud_solar_cos = np.sum(cloud_vectors * sun, axis=-1).astype(np.float32)
+    if observation.surface_layers:
+        albedo, ocean = apply_surface(observation.surface_layers, albedo, ocean, lat, lon, cloud_solar_cos)
     observation_sun = sun_vector(observation.timestamp).astype(np.float32)
     source_day = np.clip(np.sum(cloud_vectors * observation_sun, axis=-1), 0, 1)
     earth, solar_cos = _surface_radiance(
@@ -1181,7 +1184,7 @@ def _production_manifest(
     manifest = {
         "profile": profile,
         "renderer": "cinematic-earth-v2",
-        "style": "astronomy-relief-v29",
+        "style": "astronomy-seasonal-v30" if observation.surface_layers else "astronomy-relief-v29",
         "cloud_material": "geolocated-geocolor-r1" if observation.geocolor else "observed-volume-r5",
         "night_palette": "saturated-blue-r2",
         "night_cloud_input": {
@@ -1212,6 +1215,10 @@ def _production_manifest(
         },
         "sun_vector": [round(float(value), 7) for value in sun],
         "acknowledgement": ACKNOWLEDGEMENT,
+        "surface_layers": {
+            item.name: {"source": item.source, "date": item.day.isoformat(), "sha256": sha256(item.path)}
+            for item in observation.surface_layers
+        },
         "terrain": {
             "source": "NOAA NCEI ETOPO 2022" if observation.elevation else "NASA shaded relief",
             "normal_exaggeration": RELIEF_EXAGGERATION if observation.elevation else None,
