@@ -120,6 +120,7 @@ def acquire_surface(cache: Path, timestamp: datetime) -> tuple[SurfaceLayer, ...
 
 def apply_surface(layers, albedo, ocean, latitude, longitude, solar_cos):
     """Apply vegetation first, then land snow and sea ice in geographic space."""
+    snow = None
     for layer in sorted(layers, key=lambda item: item.name != "vegetation"):
         values = _read(layer.path)
         # NDVI zero is dormant cover. Missing NDVI instead has neutral weight.
@@ -142,11 +143,14 @@ def apply_surface(layers, albedo, ocean, latitude, longitude, solar_cos):
         elif layer.name == "snow":
             # NDSI indicates snow presence, not measured depth or fractional cover.
             snow = smoothstep(.16, .80, signal) * (1 - ocean)
-            snow *= .62 + .20 * smoothstep(-.15, .35, solar_cos)
-            albedo += (np.array([.81, .85, .90], dtype=np.float32) - albedo) * snow[..., None]
+            # Leave the valley and canopy texture in the ground, with cool
+            # highlights below the neutral white of the cloud tops.
+            cover = snow * (.53 + .19 * smoothstep(-.15, .35, solar_cos))
+            silver = np.array([.52, .625, .73], dtype=np.float32)
+            albedo += (silver - albedo) * cover[..., None]
         else:
             ice = smoothstep(.10, .95, signal) * ocean
             ice *= .57 + .38 * smoothstep(-.15, .35, solar_cos)
             albedo += (np.array([.69, .80, .87], dtype=np.float32) - albedo) * ice[..., None]
             ocean = ocean - ice
-    return albedo, ocean
+    return albedo, ocean, snow

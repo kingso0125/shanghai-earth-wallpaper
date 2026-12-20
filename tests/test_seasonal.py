@@ -45,9 +45,13 @@ class SeasonalTests(unittest.TestCase):
             item = SurfaceLayer(name, "test", date(2026, 1, 1), Path("unused"))
             for value in (101, 0):
                 with patch("earthwall.seasonal._read", return_value=np.full((8, 16), value, np.uint8)):
-                    result, _ = apply_surface([item], base.copy(), ocean, coords, coords, coords)
+                    result, _, snow = apply_surface([item], base.copy(), ocean, coords, coords, coords)
                 np.testing.assert_array_equal(result[0, 1-index], base[0, 1-index])
                 if value:
                     self.assertGreater(result[0, index, 1], base[0, index, 1])
+                    if name == "snow":
+                        self.assertEqual(snow[0, 1], 0)
+                        self.assertGreater(result[0, 0, 2] - result[0, 0, 0], .09)
+                        self.assertLess(result[0, 0, 1], .55)
                 else:
                     np.testing.assert_array_equal(result, base)

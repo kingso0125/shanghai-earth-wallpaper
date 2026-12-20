@@ -854,8 +854,9 @@ def _render_region(
         normal = _relief_normals(vectors, relief, land, preset)
     sun = sun_vector(lighting_time).astype(np.float32)
     cloud_solar_cos = np.sum(cloud_vectors * sun, axis=-1).astype(np.float32)
+    snow = None
     if observation.surface_layers:
-        albedo, ocean = apply_surface(observation.surface_layers, albedo, ocean, lat, lon, cloud_solar_cos)
+        albedo, ocean, snow = apply_surface(observation.surface_layers, albedo, ocean, lat, lon, cloud_solar_cos)
     observation_sun = sun_vector(observation.timestamp).astype(np.float32)
     source_day = np.clip(np.sum(cloud_vectors * observation_sun, axis=-1), 0, 1)
     earth, solar_cos = _surface_radiance(
@@ -972,7 +973,16 @@ def _render_region(
         )
         del satellite, coverage, thermal, thermal_coverage
 
-    del base, cloud_base, source_day, height_meters
+    if snow is not None:
+        # Visible snow can resemble low clouds. Discount only ambiguous signals
+        # above snow, retaining bright or cold cores and the original footprint.
+        confidence = np.maximum(smoothstep(.42, .76, cloud_texture),
+                                smoothstep(.65, .90, cloud_alpha))
+        cloud_alpha *= 1 - .50 * snow * (1 - confidence)
+        shade = _blur_scalar(cloud_alpha, 3.5) * smoothstep(.04, .38, solar_cos)
+        earth *= 1 - (.32 * snow * shade)[..., None]
+        del confidence, shade
+    del base, cloud_base, source_day, height_meters, snow
     lights = _sample_map(observation.lights, lat, lon)
     night = 1.0 - smoothstep(-0.08, 0.14, solar_cos)
     if apple_night:
@@ -1184,7 +1194,7 @@ def _production_manifest(
     manifest = {
         "profile": profile,
         "renderer": "cinematic-earth-v2",
-        "style": "astronomy-seasonal-v30" if observation.surface_layers else "astronomy-relief-v29",
+        "style": "astronomy-seasonal-v31" if observation.surface_layers else "astronomy-relief-v29",
         "cloud_material": "geolocated-geocolor-r1" if observation.geocolor else "observed-volume-r5",
         "night_palette": "saturated-blue-r2",
         "night_cloud_input": {
